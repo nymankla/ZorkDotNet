@@ -33,7 +33,7 @@ public sealed class GameRunner : IDisposable
             if (!string.IsNullOrEmpty(dir))
                 Directory.CreateDirectory(dir);
             _logFile = new StreamWriter(logPath, append: false, Encoding.UTF8);
-            _tee = new TeeWriter(_capture, _logFile);
+            _tee = new TeeWriter(_capture, () => _logFile);
         }
         else
         {

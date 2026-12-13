@@ -21,11 +21,7 @@ if (options.ShowHelp)
 var state = new GameState();
 if (options.FrontEnd == FrontEnd.Fancy)
 {
-    if (FancyUi.CanRun(out var reason))
-    {
-        FancyUi.Run(state, options.Theme);
-        return 0;
-    }
+    if (FancyUi.TryRun(state, options.Theme, out var reason)) return 0;
     Console.Error.WriteLine(reason + " Starting the classic one.");
 }
 ClassicUi.Run(state, Console.In);

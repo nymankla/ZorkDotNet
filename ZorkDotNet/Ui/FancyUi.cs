@@ -15,35 +15,68 @@ public static class FancyUi
     /// The full-screen interface needs a terminal to draw in and read keys from, at least
     /// <see cref="Layout.MinWidth"/> by <see cref="Layout.MinHeight"/>. Otherwise <paramref name="reason"/> says why not.
     /// </summary>
-    public static bool CanRun(out string reason)
+    private static bool CanRun(out string reason)
     {
-        reason = "";
         if (Console.IsInputRedirected || Console.IsOutputRedirected)
         {
             reason = "The full-screen interface needs an interactive terminal.";
             return false;
         }
+        return WindowFits(() => (Console.WindowWidth, Console.WindowHeight), out reason);
+    }
+
+    /// <summary>Whether the window is big enough; a terminal that can't tell its size is not.</summary>
+    internal static bool WindowFits(Func<(int Width, int Height)> windowSize, out string reason)
+    {
+        reason = "";
         try
         {
-            if (new Layout(Console.WindowWidth, Console.WindowHeight).Fits) return true;
+            var (width, height) = windowSize();
+            if (new Layout(width, height).Fits) return true;
             reason = "The window is too small for the full-screen interface (it needs at least "
                 + Layout.MinWidth.ToString(System.Globalization.CultureInfo.InvariantCulture) + "×"
                 + Layout.MinHeight.ToString(System.Globalization.CultureInfo.InvariantCulture) + ").";
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or PlatformNotSupportedException)
         {
             reason = "The full-screen interface can't find the size of this terminal.";
         }
         return false;
     }
 
-    /// <summary>Plays the game full-screen until it ends or the player leaves.</summary>
-    public static void Run(GameState state, Theme theme)
+    /// <summary>
+    /// Plays the game full-screen until it ends or the player leaves. Returns false, with the <paramref name="reason"/>
+    /// and the game not started, when this terminal can't show it.
+    /// </summary>
+    public static bool TryRun(GameState state, Theme theme, out string reason)
+    {
+        if (!CanRun(out reason)) return false;
+        if (!OperatingSystem.IsWindows())
+        {
+            Run(state, theme);
+            return true;
+        }
+        if (!WindowsConsole.TryEnableVirtualTerminal(out var originalMode))
+        {
+            reason = "This console can't show the full-screen interface.";
+            return false;
+        }
+        try
+        {
+            Run(state, theme);
+        }
+        finally
+        {
+            WindowsConsole.SetMode(originalMode);
+        }
+        return true;
+    }
+
+    private static void Run(GameState state, Theme theme)
     {
         var color = string.IsNullOrEmpty(Environment.GetEnvironmentVariable("NO_COLOR"));
         using var session = new FancySession(state, theme);
         var treatControlC = Console.TreatControlCAsInput;
-        if (OperatingSystem.IsWindows()) WindowsConsole.EnableVirtualTerminal();
         Console.TreatControlCAsInput = true; // Ctrl+C leaves through the same tidy exit as Ctrl+Q
         // Alternate screen, no line wrap at the right edge, cursor hidden while drawing.
         Console.Out.Write(AnsiRenderer.Escape + "?1049h" + AnsiRenderer.Escape + "?7l");
@@ -105,13 +138,13 @@ internal static partial class WindowsConsole
     private const uint EnableProcessedOutput = 0x1;
     private const uint EnableVirtualTerminalProcessing = 0x4;
 
-    public static bool EnableVirtualTerminal()
-    {
-        var handle = GetStdHandle(StdOutputHandle);
-        if (!GetConsoleMode(handle, out var mode)) return false;
-        return (mode & EnableVirtualTerminalProcessing) != 0
-            || SetConsoleMode(handle, mode | EnableProcessedOutput | EnableVirtualTerminalProcessing);
-    }
+    /// <summary>Returns false if the console doesn't know them; <paramref name="originalMode"/> is for <see cref="SetMode"/>.</summary>
+    public static bool TryEnableVirtualTerminal(out uint originalMode) =>
+        GetConsoleMode(GetStdHandle(StdOutputHandle), out originalMode)
+        && ((originalMode & EnableVirtualTerminalProcessing) != 0
+            || SetMode(originalMode | EnableProcessedOutput | EnableVirtualTerminalProcessing));
+
+    public static bool SetMode(uint mode) => SetConsoleMode(GetStdHandle(StdOutputHandle), mode);
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
     private static partial nint GetStdHandle(int nStdHandle);

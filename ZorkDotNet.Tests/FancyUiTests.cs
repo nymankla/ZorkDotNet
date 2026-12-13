@@ -8,11 +8,18 @@ namespace ZorkDotNet.Tests;
 /// The command-line options and the two interfaces (issue #23): the classic one unchanged, and the full-screen one,
 /// tested without a terminal through <see cref="FancySession"/>, <see cref="FancyView"/> and <see cref="AnsiRenderer"/>.
 /// </summary>
-public class FancyUiTests
+public sealed class FancyUiTests : IDisposable
 {
-    private static FancySession NewSession(Theme? theme = null)
+    // Other test classes run at the same time and use the default zork.sav and zork.log.
+    private readonly string _folder = Directory.CreateTempSubdirectory("zork-ui-").FullName;
+
+    private string ScriptPath => Path.Combine(_folder, "zork.log");
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    private FancySession NewSession(Theme? theme = null)
     {
-        var state = new GameState { Random = new FixedRandom(99) };
+        var state = new GameState { Random = new FixedRandom(99), SavePath = Path.Combine(_folder, "zork.sav"), ScriptPath = ScriptPath };
         state.Robber.Active = false;
         return new FancySession(state, theme ?? Theme.Dark);
     }
@@ -252,6 +259,128 @@ public class FancyUiTests
 
         Assert.Contains(session.Story.Skip(5), l => l.Text.StartsWith("You are in an open field", StringComparison.Ordinal)); // LOOK's answer
         Assert.Equal("Script file closed.", session.Story[^1].Text);
+        var script = File.ReadAllLines(ScriptPath);
+        Assert.Contains("> look", script);
+        Assert.Contains(script, l => l.StartsWith("You are in an open field", StringComparison.Ordinal));
+        Assert.DoesNotContain("Script file closed.", script);
+    }
+
+    [Theory]
+    [InlineData(ConsoleKey.Q, '@')] // German AltGr+Q
+    [InlineData(ConsoleKey.C, 'ć')] // Polish AltGr+C
+    public void AltGr_characters_are_typed_and_do_not_leave(ConsoleKey key, char c)
+    {
+        // Windows reports AltGr as Control+Alt.
+        using var session = NewSession();
+
+        Assert.True(session.HandleKey(new ConsoleKeyInfo(c, key, shift: false, alt: true, control: true), 10));
+
+        Assert.Equal(c.ToString(), session.Input);
+        Assert.False(session.HandleKey(Key(ConsoleKey.C, '\u0003', control: true), 10)); // the real Ctrl+C leaves
+    }
+
+    [Theory]
+    [InlineData(ConsoleKey.F4, false, true, false)]
+    [InlineData(ConsoleKey.F5, false, false, true)]
+    [InlineData(ConsoleKey.F7, true, false, false)]
+    [InlineData(ConsoleKey.F8, false, false, true)]
+    public void Function_keys_with_a_modifier_press_no_button(ConsoleKey key, bool shift, bool alt, bool control)
+    {
+        using var session = NewSession();
+        var lines = session.Story.Count;
+
+        session.HandleKey(new ConsoleKeyInfo('\0', key, shift, alt, control), 10);
+
+        Assert.Equal(lines, session.Story.Count);
+        Assert.Null(session.Confirming);
+        Assert.Same(Theme.Dark, session.Theme);
+    }
+
+    [Theory]
+    [InlineData(ConsoleKey.N, 'n')]
+    [InlineData(ConsoleKey.Enter, '\r')] // a held Enter doesn't confirm
+    [InlineData(ConsoleKey.Escape, '\u001b')]
+    public void The_save_button_asks_first_because_saving_ends_the_game(ConsoleKey key, char c)
+    {
+        using var session = NewSession();
+        var buffer = new CellBuffer(70, 16);
+
+        session.HandleKey(Key(ConsoleKey.F4), 10);
+        FancyView.Draw(session, buffer);
+        Assert.Contains("Saving ends the game. Save now? (Y is affirmative)", Screen(buffer), StringComparison.Ordinal);
+        session.HandleKey(Key(key, c), 10);
+
+        Assert.Null(session.Confirming);
+        Assert.False(session.Ended);
+        Assert.Empty(session.Commands);
+        Assert.Equal("", session.Input);
+    }
+
+    [Fact]
+    public void The_save_button_saves_after_a_yes()
+    {
+        using var session = NewSession();
+
+        session.HandleKey(Key(ConsoleKey.F4), 10);
+        session.HandleKey(Key(ConsoleKey.Y, 'y'), 10);
+
+        Assert.Equal(["save"], session.Commands);
+        Assert.True(session.Ended);
+    }
+
+    [Fact]
+    public void Answers_to_questions_are_not_listed_as_commands()
+    {
+        using var session = NewSession();
+
+        session.Send("quit");
+        session.Send("n");
+        Assert.Equal(["quit"], session.Commands);
+
+        session.State.JigsUp("You are dead.");
+        Assert.True(session.State.AwaitingPatchAnswer);
+        session.Send("y");
+        Assert.Equal(["quit"], session.Commands);
+    }
+
+    [Fact]
+    public void Lines_typed_in_the_loud_room_are_listed_as_commands()
+    {
+        using var session = NewSession();
+        session.State.EchoListening = true;
+
+        session.Send("hello");
+
+        Assert.Equal(["hello"], session.Commands);
+    }
+
+    [Fact]
+    public void Leaving_closes_the_script_file_in_both_interfaces()
+    {
+        var fancy = NewSession();
+        fancy.Send("script");
+        fancy.Send("diagnose");
+        var last = fancy.Story[^1].Text;
+        fancy.Dispose(); // as leaving with Ctrl+C does
+        Assert.Null(fancy.State.ScriptFile);
+        Assert.Equal(last, File.ReadLines(ScriptPath).Last());
+
+        var state = new GameState { Output = new StringWriter(), ScriptPath = ScriptPath };
+        ClassicUi.Run(state, new StringReader("script\nlook\n")); // the input ends without UNSCRIPT
+        Assert.Null(state.ScriptFile);
+        Assert.Equal("There is a small mailbox here.", File.ReadLines(ScriptPath).Last());
+    }
+
+    [Fact]
+    public void An_unknown_window_size_falls_back_instead_of_crashing()
+    {
+        Assert.False(FancyUi.WindowFits(() => throw new PlatformNotSupportedException(), out var unsupported));
+        Assert.False(FancyUi.WindowFits(() => throw new IOException(), out var failed));
+        Assert.Equal("The full-screen interface can't find the size of this terminal.", unsupported);
+        Assert.Equal(unsupported, failed);
+        Assert.False(FancyUi.WindowFits(() => (69, 16), out var small));
+        Assert.Contains("70×16", small, StringComparison.Ordinal);
+        Assert.True(FancyUi.WindowFits(() => (70, 16), out _));
     }
 
     // ---------------- The view ----------------

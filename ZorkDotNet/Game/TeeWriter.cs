@@ -1,19 +1,17 @@
 namespace ZorkDotNet.Game;
 
 /// <summary>
-/// Writes to two TextWriters (e.g. console + script file).
+/// Writes to a TextWriter and, while there is one, to a second (the script file, which SCRIPT and UNSCRIPT open and
+/// close in the middle of a turn).
 /// </summary>
 public sealed class TeeWriter : TextWriter
 {
     private readonly TextWriter _first;
-    private readonly TextWriter _second;
+    private readonly Func<TextWriter?> _second;
 
     public override System.Text.Encoding Encoding => _first.Encoding;
 
-    /// <summary>The writer that shows the game (the second is the script file).</summary>
-    public TextWriter First => _first;
-
-    public TeeWriter(TextWriter first, TextWriter second)
+    public TeeWriter(TextWriter first, Func<TextWriter?> second)
     {
         _first = first;
         _second = second;
@@ -22,24 +20,24 @@ public sealed class TeeWriter : TextWriter
     public override void Write(char value)
     {
         _first.Write(value);
-        _second.Write(value);
+        _second()?.Write(value);
     }
 
     public override void Write(string? value)
     {
         _first.Write(value);
-        _second.Write(value);
+        _second()?.Write(value);
     }
 
     public override void WriteLine(string? value)
     {
         _first.WriteLine(value);
-        _second.WriteLine(value);
+        _second()?.WriteLine(value);
     }
 
     public override void Flush()
     {
         _first.Flush();
-        _second.Flush();
+        _second()?.Flush();
     }
 }

@@ -8,7 +8,19 @@ public static class ClassicUi
     /// <summary>Plays the game, reading commands from <paramref name="input"/> until the game ends or input runs out.</summary>
     public static void Run(GameState state, TextReader input)
     {
-        Parser.Start(state);
+        try
+        {
+            Parser.Start(state);
+            Loop(state, input);
+        }
+        finally
+        {
+            state.CloseScript();
+        }
+    }
+
+    private static void Loop(GameState state, TextReader input)
+    {
         while (state.Running)
         {
             // FINISH reads the answer to "Do you wish to leave the game?" without the command prompt.

@@ -24,7 +24,10 @@ public sealed record Layout(int Width, int Height)
     public int BoxBottom => Height - 2;
     public int HelpRow => Height - 1;
 
-    /// <summary>The inner width of the command list: a quarter of the screen, between 16 and 30 columns.</summary>
+    /// <summary>
+    /// The width of the command list between its frame lines: a quarter of the screen, between 16 and 30 columns. Its
+    /// text has a space on either side, so it is two columns narrower (<see cref="ListInnerWidth"/>).
+    /// </summary>
     public int ListWidth => Math.Clamp(Width / 4, 16, 30);
 
     /// <summary>The column of the line between the story and the command list.</summary>
@@ -34,6 +37,8 @@ public sealed record Layout(int Width, int Height)
     public const int StoryLeft = 2;
     public int StoryWidth => Divider - 3;
     public int ListLeft => Divider + 2;
+
+    /// <summary>The width of the command list's text.</summary>
     public int ListInnerWidth => Width - ListLeft - 2;
 }
 
@@ -169,6 +174,11 @@ public static class FancyView
         if (session.Ended)
         {
             buffer.Put(2, y, "The game is over. Press any key to leave.", Style.InputPrompt, inner - 2);
+            return null;
+        }
+        if (session.Confirming is { Question: { } question })
+        {
+            buffer.Put(2, y, question, Style.InputPrompt, inner - 2);
             return null;
         }
         var prompt = session.State.AwaitingAnswer ? "? " : "> ";

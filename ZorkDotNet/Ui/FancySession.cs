@@ -7,9 +7,9 @@ public sealed record StoryLine(string Text, bool IsCommand);
 
 /// <summary>
 /// A button in the full-screen interface's button row: its shortcut key, its label and the command it sends (null:
-/// it switches the theme).
+/// it switches the theme). A button with a <paramref name="Question"/> asks it first, and needs a Y.
 /// </summary>
-public sealed record Button(ConsoleKey Key, string KeyName, string Label, string? Command);
+public sealed record Button(ConsoleKey Key, string KeyName, string Label, string? Command, string? Question = null);
 
 /// <summary>Where the keys go: the input box, the list of commands entered, or the button row.</summary>
 public enum Focus
@@ -36,7 +36,7 @@ public sealed class FancySession : IDisposable
         new(ConsoleKey.F1, "F1", "Look", "look"),
         new(ConsoleKey.F2, "F2", "Inventory", "inventory"),
         new(ConsoleKey.F3, "F3", "Score", "score"),
-        new(ConsoleKey.F4, "F4", "Save", "save"),
+        new(ConsoleKey.F4, "F4", "Save", "save", "Saving ends the game. Save now? (Y is affirmative)"),
         new(ConsoleKey.F5, "F5", "Restore", "restore"),
         new(ConsoleKey.F6, "F6", "Help", "help"),
         new(ConsoleKey.F7, "F7", "Quit", "quit"),
@@ -66,13 +66,20 @@ public sealed class FancySession : IDisposable
     public int SelectedCommand { get; private set; } = -1;
     public int SelectedButton { get; private set; }
 
+    /// <summary>The button whose question waits for a Y (any other key drops it), or null.</summary>
+    public Button? Confirming { get; private set; }
+
     /// <summary>How many lines the story pane is scrolled back from the end (0 follows the story).</summary>
     public int ScrollBack { get; set; }
 
     /// <summary>What the last command printed (shown on the normal screen when the interface closes).</summary>
     public string LastOutput { get; private set; } = "";
 
-    public void Dispose() => _capture.Dispose();
+    public void Dispose()
+    {
+        State.CloseScript();
+        _capture.Dispose();
+    }
 
     /// <summary>The game is over (QUIT answered, or SAVE).</summary>
     public bool Ended => !State.Running;
@@ -88,7 +95,8 @@ public sealed class FancySession : IDisposable
         var answering = State.AwaitingAnswer;
         if (line.Length == 0 && !answering) return;
         Story.Add(new StoryLine(answering ? line : "> " + line, IsCommand: true));
-        if (line.Length > 0) Commands.Add(line);
+        // A yes or no is no command to recall; what is typed in the Loud Room is.
+        if (line.Length > 0 && !State.AwaitingYesOrNo) Commands.Add(line);
         Parser.PlayTurn(State, line);
         TakeOutput();
         ScrollBack = 0;
@@ -99,9 +107,16 @@ public sealed class FancySession : IDisposable
     /// <summary>Does what <paramref name="key"/> means; returns false when the player leaves (Ctrl+Q or Ctrl+C).</summary>
     public bool HandleKey(ConsoleKeyInfo key, int pageHeight)
     {
-        var ctrl = (key.Modifiers & ConsoleModifiers.Control) != 0;
+        // Windows reports AltGr as Control+Alt, and AltGr+Q types "@" on many keyboards.
+        var ctrl = (key.Modifiers & (ConsoleModifiers.Control | ConsoleModifiers.Alt)) == ConsoleModifiers.Control;
         if (ctrl && key.Key is ConsoleKey.Q or ConsoleKey.C) return false;
-        if (Buttons.FirstOrDefault(b => b.Key == key.Key) is { } button)
+        if (Confirming is { } confirming)
+        {
+            Confirming = null;
+            if (key.KeyChar is 'y' or 'Y' && confirming.Command != null) Send(confirming.Command);
+            return true;
+        }
+        if (key.Modifiers == ConsoleModifiers.None && Buttons.FirstOrDefault(b => b.Key == key.Key) is { } button)
         {
             Press(button);
             return true;
@@ -127,10 +142,14 @@ public sealed class FancySession : IDisposable
         return true;
     }
 
-    /// <summary>A button sends its command, or switches the theme.</summary>
+    /// <summary>
+    /// A button sends its command (after its question, if it has one), or switches the theme. While the game itself
+    /// waits for an answer, the command is only that answer, so there is nothing to confirm.
+    /// </summary>
     public void Press(Button button)
     {
         if (button.Command == null) Theme = Theme.Other;
+        else if (button.Question != null && !State.AwaitingAnswer) Confirming = button;
         else Send(button.Command);
     }
 
