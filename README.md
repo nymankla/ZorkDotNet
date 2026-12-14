@@ -66,6 +66,7 @@ You get the room, score and moves at the top, buttons for the common commands (F
 
 - **Enter** sends what you typed; **↑/↓** bring back earlier commands.
 - **Tab** moves to the command list (pick a command with ↑/↓ and press Enter to put it back in the box) and then to the buttons (pick one with ←/→ and press Enter). This works in every terminal, including VS Code's, which keeps F1, F5 and F8 for itself.
+- **Save** ends the game, as in the original, so the button (or F4) asks first: press **Y** to save.
 - **PgUp/PgDn** scroll the story; the **Theme** button (or F8) switches between dark and light; **Ctrl+C** leaves.
 
 It needs a terminal window of at least 70×16; if the window is too small, it starts the classic interface instead. Set `NO_COLOR` for a version without colours. `zork --help` lists the options.

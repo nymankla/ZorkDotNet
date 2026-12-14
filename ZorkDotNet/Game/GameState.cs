@@ -58,7 +58,9 @@ public class GameState
     /// <summary>The player died during a command, so that turn's clocks run after being patched up.</summary>
     public bool ClocksAfterPatch { get; set; }
     /// <summary>The next input line answers a question rather than being a command (no prompt is shown).</summary>
-    public bool AwaitingAnswer => AwaitingQuitConfirmation || AwaitingPatchAnswer || EchoListening;
+    public bool AwaitingAnswer => AwaitingYesOrNo || EchoListening;
+    /// <summary>The next input line answers QUIT's or JIGS-UP's yes-or-no question.</summary>
+    public bool AwaitingYesOrNo => AwaitingQuitConfirmation || AwaitingPatchAnswer;
     /// <summary>Random numbers for chance events such as the grue (MDL PROB); tests can replace it.</summary>
     public Random Random { get; set; } = Random.Shared;
 
@@ -97,6 +99,9 @@ public class GameState
 
     /// <summary>Path used by SAVE and RESTORE.</summary>
     public string SavePath { get; set; } = GameSave.DefaultSavePath;
+
+    /// <summary>Path SCRIPT writes to.</summary>
+    public string ScriptPath { get; set; } = GameSave.DefaultScriptPath;
 
     /// <summary>
     /// rooms.99 CLOCK-INT: clock event <paramref name="name"/> (a <see cref="Clocks"/> constant) runs in
@@ -225,7 +230,16 @@ public class GameState
 
     /// <summary>A new game: the state and its freshly built world.</summary>
     public GameState() => World = new World(this);
+
+    /// <summary>The file SCRIPT is writing to, or null (<see cref="Parser.PlayTurn"/> copies each turn into it).</summary>
     internal StreamWriter? ScriptFile { get; set; }
+
+    /// <summary>Stops scripting: the file is written out and closed.</summary>
+    public void CloseScript()
+    {
+        ScriptFile?.Close();
+        ScriptFile = null;
+    }
 
     public bool GetFlag(string name) => Flags.TryGetValue(name, out var v) && v;
     public void SetFlag(string name, bool value) => Flags[name] = value;

@@ -35,11 +35,6 @@ public static class Parser
     }
 
     /// <summary>
-    /// One turn of rooms.99 RDCOM for a line the player typed: count the move, run the command, then the clocks
-    /// and demons. An answer to QUIT's "Do you wish to leave the game?" is read by FINISH itself, so it is
-    /// neither a move nor a turn.
-    /// </summary>
-    /// <summary>
     /// rooms.99 START: "Welcome to Dungeon." and the version line (SAVE-IT passes it in), then the room you start in.
     /// </summary>
     public static void Start(GameState state)
@@ -49,7 +44,31 @@ public static class Parser
         Execute(state, "LOOK");
     }
 
+    /// <summary>
+    /// Plays one line the player typed (<see cref="Turn"/>). While SCRIPT is on, the line and all the turn prints are
+    /// copied to the script file.
+    /// </summary>
     public static void PlayTurn(GameState state, string input)
+    {
+        state.ScriptFile?.WriteLine(state.AwaitingAnswer ? input : "> " + input);
+        var screen = state.Output;
+        state.Output = new TeeWriter(screen, () => state.ScriptFile);
+        try
+        {
+            Turn(state, input);
+        }
+        finally
+        {
+            state.Output = screen;
+        }
+    }
+
+    /// <summary>
+    /// One turn of rooms.99 RDCOM for a line the player typed: count the move, run the command, then the clocks
+    /// and demons. An answer to QUIT's "Do you wish to leave the game?" is read by FINISH itself, so it is
+    /// neither a move nor a turn.
+    /// </summary>
+    private static void Turn(GameState state, string input)
     {
         if (state.AwaitingQuitConfirmation)
         {
@@ -443,19 +462,14 @@ public static class Parser
             case "SCRIPT":
                 try
                 {
-                    // Tee whatever shows the game (the console, or the full-screen interface), not Console.Out.
-                    if (state.Output is TeeWriter scripting) state.Output = scripting.First;
-                    state.ScriptFile?.Close();
-                    state.ScriptFile = new StreamWriter(GameSave.DefaultScriptPath, append: true);
-                    state.Output = new TeeWriter(state.Output, state.ScriptFile);
-                    state.Output.WriteLine("Scripting to " + GameSave.DefaultScriptPath + ".");
+                    state.CloseScript();
+                    state.ScriptFile = new StreamWriter(state.ScriptPath, append: true); // PlayTurn copies to it from here on
+                    state.Output.WriteLine("Scripting to " + state.ScriptPath + ".");
                 }
                 catch (Exception ex) { state.Output.WriteLine("Script failed: " + ex.Message); }
                 break;
             case "UNSCRIPT":
-                if (state.Output is TeeWriter tee) state.Output = tee.First;
-                state.ScriptFile?.Close();
-                state.ScriptFile = null;
+                state.CloseScript();
                 state.Output.WriteLine("Script file closed.");
                 break;
             case "DIAGNOSE": ObjectActions.Diagnose(state); break;
