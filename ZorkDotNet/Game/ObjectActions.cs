@@ -966,45 +966,56 @@ public static class ObjectActions
         }
     }
 
+    /// <summary>
+    /// act1.38 ROPE-FUNCTION. Away from the dome it only answers TIE and UNTIE, so TAKE and the rest go on to their
+    /// verbs. In the dome it ties to the railing (and is no longer described as a coil, NDESCBIT), unties, refuses TAKE
+    /// while tied, and goes over the railing when dropped untied.
+    /// </summary>
     public static void RopeFunction(GameState state, string verb, GameObject? _)
     {
         // The third argument is the indirect object; this action is about the ROPE itself.
-        var obj = state.World.FindObject(Obj.Rope);
+        var rope = state.World.FindObject(Obj.Rope);
         var dome = state.World.FindRoom(RoomId.Dome);
-        var raili = state.World.FindObject(Obj.Raili);
+        if (rope == null || dome == null) return;
         if (state.Here != dome)
         {
             state.SetFlag(Flag.Dome, false);
             if (verb == "TIE") state.Output.WriteLine("There is nothing it can be tied to.");
-            else state.Output.WriteLine("It is not tied to anything.");
+            else if (verb == "UNTIE") state.Output.WriteLine("It is not tied to anything.");
             return;
         }
-        if (verb == "TIE" && state.LastIndirectObject == raili)
+        if (verb == "TIE" && state.LastIndirectObject?.Id == Obj.Raili)
         {
             if (state.GetFlag(Flag.Dome))
-                state.Output.WriteLine("The rope is already attached.");
-            else
             {
-                state.Output.WriteLine("The rope drops over the side and comes within ten feet of the floor.");
-                state.SetFlag(Flag.Dome, true);
-                if (obj != null && obj.Carrier == state.Winner)
-                {
-                    obj.MoveTo(dome);
-                }
+                state.Output.WriteLine("The rope is already attached.");
+                return;
             }
+            state.Output.WriteLine("The rope drops over the side and comes within ten feet of the floor.");
+            state.SetFlag(Flag.Dome, true);
+            rope.Flags |= ObjectFlags.NoDescribe;
+            if (rope.InRoom == null) rope.MoveTo(dome);
         }
         else if (verb == "UNTIE")
         {
             if (state.GetFlag(Flag.Dome))
             {
                 state.SetFlag(Flag.Dome, false);
+                rope.Flags &= ~ObjectFlags.NoDescribe;
                 state.Output.WriteLine("Although you tied it incorrectly, the rope becomes free.");
             }
             else
                 state.Output.WriteLine("It is not tied to anything.");
         }
-        else if (verb == "TIE")
-            state.Output.WriteLine("There is nothing it can be tied to.");
+        else if (verb == "DROP" && !state.GetFlag(Flag.Dome))
+        {
+            // Deliberately not as in the original: act1.38 moves it to FIND-ROOM "TORCH", but the Torch Room is MTORC, so
+            // FIND-ROOM (defs.63) makes a new, unreachable room and the rope is lost. It lands where the message says.
+            if (state.World.FindRoom(RoomId.Mtorc) is { } torchRoom) rope.MoveTo(torchRoom);
+            state.Output.WriteLine("The rope drops gently to the floor below.");
+        }
+        else if (verb == "TAKE" && state.GetFlag(Flag.Dome))
+            state.Output.WriteLine("The rope is tied to the railing.");
     }
 
     public static void Skeleton(GameState state, string verb, GameObject? _)
