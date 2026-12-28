@@ -1,12 +1,12 @@
 ---
 name: make-release
-description: Release checklist for ZorkDotNet - pick the version, tag, and watch the Build and test workflow until the GitHub release has its seven Windows, Linux and macOS zips. Use when the user asks for a release, a new version or a tag.
+description: Release checklist for ZorkDotNet - pick the version, tag, and watch the Build and test workflow until the GitHub release has its five Windows and Linux zips. Use when the user asks for a release, a new version or a tag.
 ---
 
 # Make a release
 
 `.github/workflows/dotnet-desktop.yml` ("Build and test") runs lint and tests, publishes Native AOT executables for
-win-x64/arm64, linux-x64/arm64 and osx-x64/arm64 (each on its own OS runner, with a smoke test) plus a trimmed
+win-x64/arm64 and linux-x64/arm64 (each on its own OS runner, with a smoke test) plus a trimmed
 single-file linux-arm, and, on a `v*` tag (or a manual run with a version), creates a GitHub release with `ZorkDotNet-<rid>.zip` for each and generated release notes. There is no
 version in the project file and no changelog: the tag is the version.
 
@@ -41,8 +41,7 @@ gh run watch "$id" --exit-status     # run in the background; it takes a few min
 gh release view vx.y.z --json url,assets -q '.url, (.assets[] | .name + " " + (.size|tostring))'
 ```
 
-Expect seven assets: `ZorkDotNet-win-x64.zip`, `-win-arm64`, `-linux-x64`, `-linux-arm64`, `-linux-arm`, `-osx-x64`
-and `-osx-arm64`.
+Expect five assets: `ZorkDotNet-win-x64.zip`, `-win-arm64`, `-linux-x64`, `-linux-arm64` and `-linux-arm`.
 
 ## If the run fails
 

@@ -1,7 +1,8 @@
-# Build ZorkDotNet as Native AOT executables for Windows, macOS, and Linux.
+# Build ZorkDotNet as Native AOT executables for Windows and Linux.
+# macOS is left out: GitHub often had no macOS runner, which cancelled the job and blocked the release.
 # Native AOT compiles with the platform's own toolchain, so each OS publishes on its own runner.
 # linux-arm (32-bit) is not supported by Native AOT and is published trimmed single-file instead.
-# Mac and Linux executables are named "zork"; Windows remains "Zork.exe".
+# Linux executables are named "zork"; Windows remains "Zork.exe".
 # On push to main: lint, test, publish, upload artifacts. On tag v* or manual run: create a GitHub Release.
 
 name: Build and test
@@ -48,8 +49,6 @@ jobs:
           - { rid: linux-x64, os: ubuntu-latest, aot: true }
           - { rid: linux-arm64, os: ubuntu-24.04-arm, aot: true }
           - { rid: linux-arm, os: ubuntu-latest, aot: false }
-          - { rid: osx-x64, os: macos-latest, aot: true }
-          - { rid: osx-arm64, os: macos-latest, aot: true }
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout
@@ -92,7 +91,7 @@ jobs:
           ls -la release/${{ matrix.rid }}
 
       - name: Smoke test
-        if: matrix.rid == 'win-x64' || matrix.rid == 'linux-x64' || matrix.rid == 'linux-arm64' || matrix.rid == 'osx-arm64'
+        if: matrix.rid == 'win-x64' || matrix.rid == 'linux-x64' || matrix.rid == 'linux-arm64'
         shell: bash
         run: |
           exe=$(ls release/${{ matrix.rid }}/*)
@@ -121,7 +120,7 @@ jobs:
 
       - name: Create ZorkDotNet-<target>.zip for each platform
         run: |
-          for dir in win-x64 win-arm64 linux-x64 linux-arm64 linux-arm osx-x64 osx-arm64; do
+          for dir in win-x64 win-arm64 linux-x64 linux-arm64 linux-arm; do
             name="ZorkDotNet-${dir}.zip"
             if [ -f "release/$dir/Zork.exe" ]; then
               (cd "release/$dir" && zip -q "$name" Zork.exe)
@@ -144,7 +143,5 @@ jobs:
             ZorkDotNet-linux-x64.zip
             ZorkDotNet-linux-arm64.zip
             ZorkDotNet-linux-arm.zip
-            ZorkDotNet-osx-x64.zip
-            ZorkDotNet-osx-arm64.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
