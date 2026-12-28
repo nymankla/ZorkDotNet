@@ -44,14 +44,13 @@ Very close. This fork rebuilt the game from the original MDL source code, routin
 
 1. Download the zip for your computer from the **[latest release](https://github.com/nymankla/ZorkDotNet/releases/latest)**:
    - Windows: `ZorkDotNet-win-x64.zip` (or `win-arm64`)
-   - Mac: `ZorkDotNet-osx-arm64.zip` for Apple silicon (M1 and later), `osx-x64` for Intel Macs
    - Linux: `ZorkDotNet-linux-x64.zip` (or `linux-arm64`, or `linux-arm` for 32-bit Raspberry Pi)
 2. Unzip it. There is a single file, nothing to install.
 3. Run it from a terminal:
    - Windows: double-click `Zork.exe`, or run it in a terminal. If SmartScreen warns you, choose **More info → Run anyway**.
-   - Mac and Linux: open a terminal in that folder and run `./zork`. On a Mac, if it is blocked as coming from an unidentified developer, run `xattr -d com.apple.quarantine zork` once first.
+   - Linux: open a terminal in that folder and run `./zork`.
 
-If you have the .NET 11 SDK, you can also play from the source: `dotnet run --project ZorkDotNet`.
+With the .NET 11 SDK you can also play from the source: `dotnet run --project ZorkDotNet`. On a Mac this is the way to play, since new releases have no Mac download.
 
 ### The full-screen interface (optional)
 
