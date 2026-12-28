@@ -1,3 +1,7 @@
+# Writing tests with `GameRunner`
+
+`ZorkDotNet.Tests/GameRunner` builds a fresh `GameState` + `World`, sends commands with `Run(...)`/`Execute(...)`, and captures the output (`GetOutput()`). A test usually checks substrings of the output and `runner.State.Here?.Id`. Each test also writes a transcript to `ZorkDotNet.Tests/TestLogs/` (the folder is wiped when the test class loads), which helps when debugging a failing scenario. `GameRunner` doesn't run the intro `LOOK`. To test an area far from the start, use `runner.Teleport(roomId)` and `runner.Give(objectId)` instead of walking there and collecting things. `GetOutputSince(mark)` returns only what one command printed. Chance events that use `GameState.Random` (the grue, the thief) never happen in a `GameRunner` unless the test sets `State.Random = new FixedRandom(n)`, and the thief's demon is off unless the test sets `State.Robber.Active = true`. Put tests for one puzzle or feature in their own file (e.g. `GratingTests.cs`).
+
 # Checking against the original (`ZorkDotNet.Tests/Original/`)
 
 - `dung.56` is the original dungeon data, copied verbatim (MIT No Attribution; source and commit are in `Original/README.md`). Don't edit it. `.gitattributes` keeps its bytes unchanged.

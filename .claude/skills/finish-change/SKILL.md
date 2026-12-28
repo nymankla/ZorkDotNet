@@ -30,7 +30,7 @@ Never stage anything from `bin/`, `obj/`, `ZorkDotNet.Tests/TestLogs/` or a save
 | writes output | Through `state.Output`, never `Console` |
 | moves the player | Doesn't touch `Moves`; only `Parser.PlayTurn` counts a turn |
 | uses reflection, `Type.GetType`, reflection JSON or `Activator` | Rewrite it: the release build is Native AOT. New JSON types go in `GameSave`'s source-generated context |
-| changes how a part works (a file in the Architecture list, a new file, the save format) | The **Architecture** section of `CLAUDE.md` |
+| changes how a part works (a file in the Architecture list, a new file, the save format) | The `CLAUDE.md` in that code's folder (`ZorkDotNet/Game/`, `ZorkDotNet/Ui/`, `ZorkDotNet.Tests/`); the root one only for a hard rule |
 | completes an item on the port tracking issue | Say which item, so it can be ticked off on https://github.com/nymankla/ZorkDotNet/issues/1 |
 
 `ZorkDotNet.Tests/Original/dung.56` is never edited.
